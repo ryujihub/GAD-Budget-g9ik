@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% set title = "Expenditures • " ~ app_name %}
+
+{% macro money(v) -%}
+{{ "{:,.2f}".format(v or 0) }}
+{%- endmacro %}
+
+{% block content %}
+
+<!-- Page Header -->
+<div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-3">
+  <div>
+    <h1 class="h3 fw-bold mb-1"><i class="bi bi-wallet2 me-2 text-primary"></i>Expenditures by account</h1>
+    <div class="text-muted small">LBP2 — Object of Expenditure (Account-level monitoring)</div>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <a class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-2" href="{{ url_for('summary') }}">
+      <i class="bi bi-arrow-left"></i> Summary
+    </a>
+    <button class="btn btn-primary btn-sm d-flex align-items-center gap-2" data-bs-toggle="modal"
+      data-bs-target="#addExpModal">
+      <i class="bi bi-plus-lg"></i> Add record
+    </button>
+    <a class="btn btn-outline-primary btn-sm d-flex align-items-center gap-2" href="{{ url_for('summary') }}">
+      <i class="bi bi-file-earmark-bar-graph"></i> View summary
+    </a>
+  </div>
+</div>
+
+<div class="exp-wrapper">
+  <div class="exp-header">
+    <h2>📋 LBP2 — Object of Expenditure Accounts</h2>
+    <div class="sub">Allotted budget, earnmarked, obligated, and balance per account code</div>
+  </div>
+
+  <div class="exp-pills d-flex align-items-center justify-content-between flex-wrap gap-3">
+    <div class="d-flex gap-2 flex-wrap align-items-center">
+      <span class="exp-pill">{{ items|length }} account(s)</span>
+      {% set total_allotted = items|sum(attribute='allotted_budget') %}
+      {% set total_expenses = items|sum(attribute='expenses_total') %}
+      {% set total_balance = items|sum(attribute='balance_budget') %}
+      <span class="exp-pill">Allotted: ₱ {{ money(total_allotted) }}</span>
+      <span class="exp-pill">Expenses: ₱ {{ money(total_expenses) }}</span>
+      <span class="exp-pill">Balance: ₱ {{ money(total_balance) }}</span>
+    </div>
+
+    <div class="d-flex align-items-center gap-3 ms-auto">
+      <!-- Search Bar -->
+      <div class="search-container">
+        <div class="input-group input-group-sm" style="width: 300px;">
+          <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
+          <input type="text" id="expSearch" class="form-control border-start-0 ps-0"
+            placeholder="Search Account Code or Name..." title="Text Input">
+        </div>
+      </div>
+    </div>
+    <script src="{{ url_for('static', filename='table_formulas.js') }}"></script>
+  </div>
+
+  <div class="exp-scroll">
+    <table class="exp-table">
+      <thead>
+        <tr>
+          <th>No.</th>
+          <th>Object of Expenditure</th>
+          <th class="col-account-code">Account Code</th>
+          <th class="text-end">Allotted Budget</th>
+          <th class="text-end">Earnmarked</th>
+          <th class="text-end">Actual Obligated</th>
+          <th class="text-end">Expenses (E+O)</th>
+          <th class="text-end">Balance</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% if items %}
+        {% for r in items %}
+        <tr>
+          <td class="td-no">{{ r["no"] or loop.index }}</td>
+          <td class="td-name"><span class="cell-wrap-exp" title="{{ r['object_name'] }}">{{ r["object_name"] }}</span>
+          </td>
+          <td class="td-code col-account-code">{{ r["account_code"] or "—" }}</td>
+          <td class="td-num">₱ {{ money(r["allotted_budget"]) }}</td>
+          <td class="td-num">₱ {{ money(r["earnmarked"]) }}</td>
+          <td class="td-num" style="color:#833c00; font-weight:600;">₱ {{ money(r["actual_obligated"]) }}</td>
+          <td class="td-num" style="color:#1e40af; font-weight:700;">₱ {{ money(r["expenses_total"]) }}</td>
+          <td class="td-num {{ 'text-success-bold' if (r['balance_budget'] or 0) >= 0 else 'text-danger-bold' }}">
+            ₱ {{ money(r["balance_budget"]) }}
+          </td>
+          <td class="td-center">
+            <div class="d-inline-flex gap-1">
+              <a class="btn-act btn-edit" href="{{ url_for('edit_expenditure', item_id=r['id']) }}">✏ Edit</a>
+              <form method="post" action="{{ url_for('delete_expenditure', item_id=r['id']) }}"
+                onsubmit="return confirm('Delete this account entry?');">
+                <button class="btn-act btn-del" type="submit">🗑</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+        {% else %}
+        <tr>
+          <td colspan="8" class="text-center text-muted py-5">No expenditure records found.</td>
+        </tr>
+        {% endif %}
+      </tbody>
+      {% if items %}
+      <tfoot>
+        <tr>
+          <td colspan="3" class="text-end">TOTALS</td>
+          <td class="td-num">₱ {{ money(total_allotted) }}</td>
+          <td class="td-num">₱ {{ money(items|sum(attribute='earnmarked')) }}</td>
+          <td class="td-num">₱ {{ money(items|sum(attribute='actual_obligated')) }}</td>
+          <td class="td-num">₱ {{ money(total_expenses) }}</td>
+          <td class="td-num">₱ {{ money(total_balance) }}</td>
+          <td></td>
+        </tr>
+      </tfoot>
+      {% endif %}
+    </table>
+  </div>
+</div>
+
+<!-- ── Add Expenditure Modal ── -->
+<div class="modal fade" id="addExpModal" tabindex="-1" aria-labelledby="addExpModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header modal-header-custom" style="background:#1f3864; color:white;">
+        <h5 class="modal-title" id="addExpModalLabel">➕ Add Expenditure Account (LBP2)</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <form id="addExpForm" method="post" action="{{ url_for('add_expenditure') }}">
+          <div class="row g-3">
+            <div class="col-md-2">
+              <label class="form-label small">No.</label>
+              <input class="form-control form-control-sm" name="no" placeholder="1" title="No">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small">Object of Expenditure <span class="text-danger">*</span></label>
+              <input class="form-control form-control-sm" name="object_name" placeholder="PS-Salaries & Wages-Regular"
+                required title="Object Name">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small">Account Code</label>
+              <input class="form-control form-control-sm" name="account_code" placeholder="5-01-01-010" title="Account Code">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small">Allotted Budget</label>
+              <input class="form-control form-control-sm" name="allotted_budget" placeholder="0.00" inputmode="decimal" title="Allotted Budget">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small">Earnmarked</label>
+              <input class="form-control form-control-sm" name="earnmarked" placeholder="0.00" inputmode="decimal" title="Earnmarked">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small">Actual Obligated</label>
+              <input class="form-control form-control-sm" name="actual_obligated" placeholder="0.00"
+                inputmode="decimal" title="Actual Obligated">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small text-primary fw-bold">Computed Expenses (E+O)</label>
+              <input class="form-control form-control-sm bg-light" name="expenses_total" readonly placeholder="0.00" title="Expenses Total">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label small text-success fw-bold">Computed Balance</label>
+              <input class="form-control form-control-sm bg-light" name="balance_budget" readonly placeholder="0.00" title="Balance Budget">
+            </div>
+          </div>
+          <div class="mt-4 p-3 bg-light rounded-3 small text-muted">
+            <i class="bi bi-info-circle me-1"></i> Balance and Totals will be computed automatically.
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" form="addExpForm" class="btn btn-primary btn-sm">Save Account</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    const searchInput = document.getElementById('expSearch');
+    const table = document.querySelector('.exp-table');
+    const rows = table.querySelectorAll('tbody tr');
+
+    // Search/Filter Logic
+    searchInput.addEventListener('input', function () {
+      const query = this.value.toLowerCase().trim();
+
+      rows.forEach(row => {
+        const accountCode = row.querySelector('.col-account-code')?.textContent.toLowerCase() || '';
+        const objectName = row.querySelector('.td-name')?.textContent.toLowerCase() || '';
+
+        const matches = accountCode.includes(query) || objectName.includes(query);
+        row.style.display = matches ? '' : 'none';
+      });
+    });
+  });
+</script>
+
+{% endblock %}

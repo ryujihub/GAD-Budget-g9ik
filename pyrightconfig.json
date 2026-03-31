@@ -1,0 +1,8 @@
+{
+  "venvPath": "c:\\GAD Budget",
+  "venv": ".venv",
+  "extraPaths": [
+    "c:\\GAD Budget",
+    "c:\\GAD Budget\\.venv\\Lib\\site-packages"
+  ]
+}

@@ -1,0 +1,6 @@
+DB Counts:
+{'budgets': 173, 'sqlite_sequence': 5, 'office_summary': 13, 'expenditures': 33, 'aip_programs': 202, 'grand_totals': 1, 'budgets_backup': 203}
+
+Sheet Counts:
+DEBUG: Found header at idx 1, col_map: {'no': 0, 'date': 1, 'office': 2, 'status': 3, 'particulars': 4, 'pow_title': 5, 'pow_date_of_activity': 6, 'reference_code': 7, 'ppa_allotted_budget': 8, 'ppa_description': 9, 'accounts': 10, 'account_code': 11, 'proposed_budget': 12, 'actual_obligation': 13, 'payee': 14, 'caf': 15, 'obligation_number': 16, 'venue_food_honorarium': 17, 'actual_remaining_budget': 18, 'remarks': 19}
+{'budgets': 897, 'expenditures': 34, 'aip_programs': 206}

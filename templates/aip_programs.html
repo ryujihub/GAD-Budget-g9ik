@@ -1,0 +1,310 @@
+{% extends "base.html" %}
+{% set title = "AIP Programs • " ~ app_name %}
+
+{% macro money(v) -%}
+{{ "{:,.2f}".format(v or 0) }}
+{%- endmacro %}
+
+{% macro pct(v) -%}
+{{ "{:.2f}".format((v or 0) * 100) }}%
+{%- endmacro %}
+
+{% macro status_badge(s) %}
+{% if s == "Under Utilized" %}
+<span class="aip-badge aip-under">{{ s }}</span>
+{% elif s == "Unspent Funds" %}
+<span class="aip-badge aip-unspent">{{ s }}</span>
+{% elif s == "Utilized" %}
+<span class="aip-badge aip-full">{{ s }}</span>
+{% elif s == "Over Utilized" %}
+<span class="aip-badge aip-over">{{ s }}</span>
+{% elif s %}
+<span class="aip-badge aip-default">{{ s }}</span>
+{% else %}
+<span class="text-muted">—</span>
+{% endif %}
+{% endmacro %}
+
+{% block content %}
+
+<!-- Page Header -->
+<div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-3">
+  <div>
+    <h1 class="h3 fw-bold mb-1"><i class="bi bi-diagram-3 me-2 text-primary"></i>AIP Programs</h1>
+    <div class="text-muted small">Annual Investment Program — Obligated & Earnmarked Budget breakdown</div>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <a class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-2" href="{{ url_for('summary') }}">
+      <i class="bi bi-arrow-left"></i> Summary
+    </a>
+    <button class="btn btn-primary btn-sm d-flex align-items-center gap-2" data-bs-toggle="modal"
+      data-bs-target="#addAipModal">
+      <i class="bi bi-plus-lg"></i> Add record
+    </button>
+    <a class="btn btn-outline-primary btn-sm d-flex align-items-center gap-2" href="{{ url_for('summary') }}">
+      <i class="bi bi-file-earmark-bar-graph"></i> View summary
+    </a>
+  </div>
+</div>
+
+<div class="aip-wrapper">
+  <div class="aip-hero">
+    <h2>📋 LBP4 — AIP Program Budget & Obligations</h2>
+    <div class="sub">Program/Project/Activity breakdown with PS, MOOE, and CO budgets</div>
+  </div>
+
+  <div class="aip-info-bar d-flex align-items-center justify-content-between flex-wrap gap-3">
+    <div class="d-flex gap-2 flex-wrap align-items-center">
+      {% set data_rows = items|selectattr('is_header', 'equalto', 0)|list %}
+      <span class="aip-info-pill">{{ data_rows|length }} program(s)</span>
+      <span class="aip-info-pill">Total Budget: ₱ {{ money(data_rows|sum(attribute='total_budget')) }}</span>
+      <span class="aip-info-pill">Obligated: ₱ {{ money(data_rows|sum(attribute='obligated')) }}</span>
+      <span class="aip-info-pill">Balance: ₱ {{ money(data_rows|sum(attribute='balance')) }}</span>
+    </div>
+
+    <div class="d-flex align-items-center gap-3 ms-auto">
+      <!-- Search Bar -->
+      <div class="search-container">
+        <div class="input-group input-group-sm" style="width: 300px;">
+          <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted"></i></span>
+          <input type="text" id="aipSearch" class="form-control border-start-0 ps-0"
+            placeholder="Search Ref Code or PPA..." title="Text Input">
+        </div>
+      </div>
+    </div>
+    <script src="{{ url_for('static', filename='table_formulas.js') }}"></script>
+  </div>
+
+  <div class="aip-scroll">
+    <table class="aip-table">
+      <thead>
+        <tr class="th-main">
+          <th class="col-ref-code">AIP Ref. Code</th>
+          <th>Office</th>
+          <th>Program / Project / Activity</th>
+          <th class="grp-budget">PS</th>
+          <th class="grp-budget">MOOE</th>
+          <th class="grp-budget">CO</th>
+          <th class="grp-budget">Total</th>
+          <th class="grp-result">Earnmarked</th>
+          <th class="grp-result">Obligated</th>
+          <th class="grp-result">Expenses</th>
+          <th class="grp-result">Balance</th>
+          <th>Status</th>
+          <th class="td-center">Utilization</th>
+          <th class="td-center">Schedule</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% if items %}
+        {% for r in items %}
+        {% if r["is_header"] %}
+        {% if r["ref_code"] %}
+        <tr class="row-section">
+          <td class="td-code col-ref-code">{{ r["ref_code"] }}</td>
+          <td colspan="13">{{ r["description"] }}</td>
+          <td class="td-center">
+            <div class="d-inline-flex gap-1">
+              <a class="btn-act btn-edit" href="{{ url_for('edit_aip_program', item_id=r['id']) }}">✏ Edit</a>
+              <form method="post" action="{{ url_for('delete_aip_program', item_id=r['id']) }}"
+                onsubmit="return confirm('Delete this program?');">
+                <button class="btn-act btn-del" type="submit">🗑</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr class="row-header">
+          <td colspan="14">{{ r["description"] }}</td>
+          <td class="td-center">
+            <div class="d-inline-flex gap-1">
+              <a class="btn-act btn-edit" href="{{ url_for('edit_aip_program', item_id=r['id']) }}">✏ Edit</a>
+              <form method="post" action="{{ url_for('delete_aip_program', item_id=r['id']) }}"
+                onsubmit="return confirm('Delete this program?');">
+                <button class="btn-act btn-del" type="submit">🗑</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endif %}
+        {% else %}
+        <tr>
+          <td class="td-code col-ref-code">{{ r["ref_code"] or "—" }}</td>
+          <td class="td-center">
+            {% if r["office"] %}
+            <span class="office-pill">{{ r["office"] }}</span>
+            {% else %}
+            —
+            {% endif %}
+          </td>
+          <td class="td-desc"><span class="cell-wrap-aip" title="{{ r['description'] }}">{{ r["description"] }}</span>
+          </td>
+          <td class="td-num">{% if r["ps_budget"] %}₱ {{ money(r["ps_budget"]) }}{% else %}—{% endif %}</td>
+          <td class="td-num">{% if r["mooe_budget"] %}₱ {{ money(r["mooe_budget"]) }}{% else %}—{% endif %}</td>
+          <td class="td-num">{% if r["co_budget"] %}₱ {{ money(r["co_budget"]) }}{% else %}—{% endif %}</td>
+          <td class="td-num" style="font-weight:700; color:#1f3864;">₱ {{ money(r["total_budget"]) }}</td>
+          <td class="td-num">₱ {{ money(r["earnmarked"]) }}</td>
+          <td class="td-num" style="color:#833c00; font-weight:600;">₱ {{ money(r["obligated"]) }}</td>
+          <td class="td-num" style="color:#375623; font-weight:600;">₱ {{ money(r["expenses"]) }}</td>
+          <td class="td-num" style="color:#16a34a;">₱ {{ money(r["balance"]) }}</td>
+          <td class="td-center">{{ status_badge(r["status"]) }}</td>
+          <td class="td-center">
+            <div>{{ pct(r["utilization_pct"]) }}</div>
+            {% set pct_val = (r["utilization_pct"] or 0) * 100 %}
+            <div class="aip-progress">
+              {% set fill_w = [pct_val, 100]|min %}
+              {% set style_attr = 'style="width:' ~ fill_w ~ '%;"' %}
+              <div
+                class="fill {% if pct_val < 20 %}fill-low{% elif pct_val < 50 %}fill-mid{% else %}fill-high{% endif %}"
+                {{ style_attr | safe }}></div>
+            </div>
+          </td>
+          <td class="td-center" style="font-size:0.72rem; white-space:nowrap;">{{ r["quarterly_schedule"] or "—" }}</td>
+          <td class="td-center">
+            <div class="d-inline-flex gap-1">
+              <a class="btn-act btn-edit" href="{{ url_for('edit_aip_program', item_id=r['id']) }}">✏ Edit</a>
+              <form method="post" action="{{ url_for('delete_aip_program', item_id=r['id']) }}"
+                onsubmit="return confirm('Delete this program?');">
+                <button class="btn-act btn-del" type="submit">🗑</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endif %}
+        {% endfor %}
+        {% else %}
+        <tr>
+          <td colspan="15" class="text-center text-muted py-5">No AIP program records found.</td>
+        </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ── Add AIP Program Modal ── -->
+<div class="modal fade" id="addAipModal" tabindex="-1" aria-labelledby="addAipModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl">
+    <div class="modal-content">
+      <div class="modal-header modal-header-custom" style="background:#1f3864; color:white;">
+        <h5 class="modal-title" id="addAipModalLabel">➕ Add AIP Program (LBP4)</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <form id="addAipForm" method="post" action="{{ url_for('add_aip_program') }}">
+          <div class="row g-3">
+            <div class="col-md-2">
+              <label class="form-label small">Ref. Code</label>
+              <input class="form-control form-control-sm" name="ref_code" placeholder="1000-001-3-9-99-001" title="Ref Code">
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small">Office</label>
+              <input class="form-control form-control-sm" name="office" placeholder="MGAD" title="Office">
+            </div>
+            <div class="col-md-8">
+              <label class="form-label small">Description / PPA <span class="text-danger">*</span></label>
+              <input class="form-control form-control-sm" name="description" placeholder="Program Description" required title="Description">
+            </div>
+
+            <div class="col-md-3">
+              <label class="form-label small">PS Budget</label>
+              <input class="form-control form-control-sm" name="ps_budget" placeholder="0.00" inputmode="decimal" title="Ps Budget">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small">MOOE Budget</label>
+              <input class="form-control form-control-sm" name="mooe_budget" placeholder="0.00" inputmode="decimal" title="Mooe Budget">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small">CO Budget</label>
+              <input class="form-control form-control-sm" name="co_budget" placeholder="0.00" inputmode="decimal" title="Co Budget">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small">Earnmarked</label>
+              <input class="form-control form-control-sm" name="earnmarked" placeholder="0.00" inputmode="decimal" title="Earnmarked">
+            </div>
+
+            <div class="col-md-4">
+              <label class="form-label small">Obligated</label>
+              <input class="form-control form-control-sm" name="obligated" placeholder="0.00" inputmode="decimal" title="Obligated">
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small">Status</label>
+              <select class="form-select form-select-sm" name="status" title="Status">
+                <option>Under Utilized</option>
+                <option>Unspent Funds</option>
+                <option>Utilized</option>
+                <option>Over Utilized</option>
+                <option>Pending</option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label small">Quarterly Schedule</label>
+              <input class="form-control form-control-sm" name="quarterly_schedule" placeholder="1Q - 4Q" title="Quarterly Schedule">
+            </div>
+
+            <div class="col-md-3">
+              <label class="form-label small text-primary fw-bold">Computed Total</label>
+              <input class="form-control form-control-sm bg-light" name="total_budget" readonly placeholder="0.00" title="Total Budget">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small text-info fw-bold">Computed Expenses</label>
+              <input class="form-control form-control-sm bg-light" name="expenses" readonly placeholder="0.00" title="Expenses">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small text-success fw-bold">Computed Balance</label>
+              <input class="form-control form-control-sm bg-light" name="balance" readonly placeholder="0.00" title="Balance">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small text-warning fw-bold">Utilization %</label>
+              <input class="form-control form-control-sm bg-light" name="utilization_pct" readonly placeholder="0.00" title="Utilization Pct">
+            </div>
+
+            <div class="col-12">
+              <div class="form-check">
+                <input class="form-check-input" type="checkbox" name="is_header" id="isHeaderCheck" title="Is Header">
+                <label class="form-check-label small" for="isHeaderCheck">
+                  Treat as Section Header (Gray bar)
+                </label>
+              </div>
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" form="addAipForm" class="btn btn-primary btn-sm">Save Program</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    const searchInput = document.getElementById('aipSearch');
+    const table = document.querySelector('.aip-table');
+    const rows = table.querySelectorAll('tbody tr');
+
+    // Search/Filter Logic
+    searchInput.addEventListener('input', function () {
+      const query = this.value.toLowerCase().trim();
+
+      rows.forEach(row => {
+        if (row.classList.contains('row-header') && !row.classList.contains('row-section')) {
+          row.style.display = '';
+          return;
+        }
+
+        const refCode = row.querySelector('.col-ref-code')?.textContent.toLowerCase() || '';
+        const description = row.querySelector('.td-desc')?.textContent.toLowerCase() || '';
+        const sectionDesc = row.classList.contains('row-section') ? row.cells[1]?.textContent.toLowerCase() : '';
+
+        const matches = refCode.includes(query) || description.includes(query) || sectionDesc.includes(query);
+        row.style.display = matches ? '' : 'none';
+      });
+    });
+  });
+</script>
+
+{% endblock %}

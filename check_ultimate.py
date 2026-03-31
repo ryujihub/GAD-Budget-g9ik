@@ -1,0 +1,12 @@
+import sqlite3
+
+def check():
+    db = sqlite3.connect('gad_budget.db')
+    db.row_factory = sqlite3.Row
+    rows = db.execute("SELECT * FROM budgets WHERE particulars LIKE '%ULTIMATE%'").fetchall()
+    print(f"FOUND {len(rows)} records:")
+    for r in rows:
+        print(dict(r))
+
+if __name__ == "__main__":
+    check()

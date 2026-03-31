@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% set title = "Summary • " ~ app_name %}
+
+{% macro money(v) -%}
+  {{ "{:,.2f}".format(v or 0) }}
+{%- endmacro %}
+
+{% macro pct(v) -%}
+  {{ "{:.2f}".format((v or 0) * 100) }}%
+{%- endmacro %}
+
+{% block content %}
+
+
+
+<!-- Spreadsheet Style Dashboard -->
+<div class="sheet-scroll mb-5 shadow-sm rounded-4 border">
+  <div class="sheet-container m-0 border-0">
+    <!-- Header Row -->
+    <div class="sheet-row bg-purple">
+        <div style="width: 100%; padding: 12px;">BUDGET MONITORING 2026</div>
+    </div>
+
+    <!-- Grand Totals Row -->
+    <div class="sheet-row responsive">
+        <div class="sheet-cell" style="flex: 1.2;">
+            <div class="cell-label">TOTAL GAD BUDGET<br>THRESHOLD</div>
+            <div class="cell-value">₱ {{ money(grand["total_gad_threshold"]) }}</div>
+        </div>
+        <div class="sheet-cell" style="flex: 1;">
+            <div class="cell-label">GRAND TOTAL OBLIGATED<br>MONITORING</div>
+            <div class="cell-value">₱ {{ money(grand["total_obligated"]) }}</div>
+        </div>
+        <div class="sheet-cell" style="flex: 1;">
+            <div class="cell-label">GRAND TOTAL EARNMARKED<br>MONITORING <span style="font-size:0.6rem;">(RESERVED)</span></div>
+            <div class="cell-value">₱ {{ money(grand["total_earnmarked"]) }}</div>
+        </div>
+        <div class="sheet-cell" style="flex: 1;">
+            <div class="cell-label">GRAND TOTAL EXPENSES<br><span style="font-size:0.6rem;">(Obligated + Earnmarked)</span></div>
+            <div class="cell-value">₱ {{ money(grand["total_expenses"]) }}</div>
+        </div>
+        <div class="sheet-cell" style="flex: 0.8;">
+            <div class="cell-label">GRAND TOTAL<br>UTILIZATION PERCENTAGE</div>
+            <div class="cell-value" style="color: #1a2235;">{{ pct(grand["utilization_pct"]) }}</div>
+        </div>
+    </div>
+
+    <!-- Category Breakdown Row -->
+    <div class="sheet-row responsive">
+        <div class="sheet-cell bg-green" style="flex: 1;">
+            <div class="cell-label">PERSONAL SERVICES<br><span class="cell-sub-label">(Expenses)</span></div>
+            <div class="cell-sub-value">₱ {{ money(grand["ps_expenses"]) }}</div>
+        </div>
+        <div class="sheet-cell bg-green" style="flex: 1;">
+            <div class="cell-label">PERSONAL SERVICES<br><span class="cell-sub-label">(Balance)</span></div>
+            <div class="cell-sub-value">₱ {{ money(grand["ps_balance"]) }}</div>
+        </div>
+        <div class="sheet-cell bg-orange" style="flex: 1.5;">
+            <div class="cell-label">MAINTENANCE AND OTHER OPERATING EXPENSES<br><span class="cell-sub-label">(Expenses)</span></div>
+            <div class="cell-sub-value">₱ {{ money(grand["mooe_expenses"]) }}</div>
+        </div>
+        <div class="sheet-cell bg-orange" style="flex: 1.5;">
+            <div class="cell-label">MAINTENANCE AND OTHER OPERATING EXPENSES<br><span class="cell-sub-label">(Balance)</span></div>
+            <div class="cell-sub-value">₱ {{ money(grand["mooe_balance"]) }}</div>
+        </div>
+        <div class="sheet-cell bg-blue" style="flex: 0.8;">
+            <div class="cell-label">CAPITAL OUTLAY<br><span class="cell-sub-label">(Expenses)</span></div>
+            <div class="cell-sub-value">₱ {{ money(grand["co_expenses"]) }}</div>
+        </div>
+        <div class="sheet-cell bg-blue" style="flex: 0.8;">
+            <div class="cell-label">CAPITAL OUTLAY<br><span class="cell-sub-label">(Balance)</span></div>
+            <div class="cell-sub-value">₱ {{ money(grand["co_balance"]) }}</div>
+        </div>
+    </div>
+
+    <!-- Anchored Offices Table Header -->
+    <div class="sheet-row bg-grey" style="font-weight: 800; font-size: 0.72rem; text-align: center;">
+        <div class="anchored-label">ANCHORED<br>OFFICES</div>
+        <div style="flex: 1; border-right: 1px solid #000; padding: 10px; display: flex; align-items: center; justify-content: center;">OFFICE BUDGET<br>THRESHOLD</div>
+        <div style="flex: 1.2; border-right: 1px solid #000; padding: 10px; display: flex; align-items: center; justify-content: center;">OFFICE OBLIGATED</div>
+        <div style="flex: 1; border-right: 1px solid #000; padding: 10px; display: flex; align-items: center; justify-content: center;">OFFICE EARNMARKED<br>(RESERVED)</div>
+        <div style="flex: 1; border-right: 1px solid #000; padding: 10px; display: flex; align-items: center; justify-content: center;">EXPENSES<br>(OBLIGATED + EARNMARKED)</div>
+        <div style="flex: 1; border-right: 1px solid #000; padding: 10px; display: flex; align-items: center; justify-content: center;">BALANCE</div>
+        <div style="flex: 0.8; padding: 10px; display: flex; align-items: center; justify-content: center;">OFFICE UTILIZATION<br>PERCENTAGE</div>
+    </div>
+
+    <!-- Office Rows -->
+    {% for o in offices %}
+    <div class="sheet-row office-row" style="font-size: 0.85rem;">
+        <div class="anchored-label" style="background: transparent; font-weight: 700;">{{ o["office"] }}</div>
+        <div style="flex: 1; border-right: 1px solid #000; padding: 8px; text-align: right; font-family: monospace;">{{ money(o["budget_threshold"]) }}</div>
+        <div style="flex: 1.2; border-right: 1px solid #000; padding: 8px; text-align: right; font-family: monospace;">{{ money(o["obligated"]) }}</div>
+        <div style="flex: 1; border-right: 1px solid #000; padding: 8px; text-align: right; font-family: monospace;">{{ money(o["earnmarked"]) }}</div>
+        <div style="flex: 1; border-right: 1px solid #000; padding: 8px; text-align: right; font-family: monospace; font-weight: 700;">{{ money(o["expenses"]) }}</div>
+        <div style="flex: 1; border-right: 1px solid #000; padding: 8px; text-align: right; font-family: monospace;">{{ money(o["balance"]) }}</div>
+        <div style="flex: 0.8; padding: 8px; text-align: center;">
+            <div style="font-weight: 800;">{{ pct(o["utilization_pct"]) }}</div>
+            <div class="util-bar-container">
+                {% set p = (o["utilization_pct"] or 0) * 100 %}
+                <div class="util-bar-fill {% if p < 25 %}bg-danger{% elif p < 75 %}bg-warning{% else %}bg-success{% endif %}" data-width="{{ [p, 100]|min }}%"></div>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener("DOMContentLoaded", function() {
+        document.querySelectorAll('.util-bar-fill').forEach(function(el) {
+            if(el.dataset.width) {
+                el.style.width = el.dataset.width;
+            }
+        });
+    });
+</script>
+{% endblock %}

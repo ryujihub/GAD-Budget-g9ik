@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% set title = "Edit Record • " ~ app_name %}
+
+{% block content %}
+
+
+
+<div class="mb-3 d-flex align-items-center gap-2">
+  <a href="{{ url_for('tables') }}" class="btn btn-outline-secondary btn-sm">← Back to Tables</a>
+  <span class="text-muted small">Editing record #{{ item['id'] }}</span>
+</div>
+
+<div class="edit-card">
+  <div class="edit-header">
+    <span style="font-size:1.4rem;">✏️</span>
+    <h4>Edit Budget Record</h4>
+  </div>
+  <div class="edit-body">
+    <form method="post" action="{{ url_for('edit_budget_post', item_id=item['id']) }}">
+
+      <!-- Basic Info -->
+      <div class="section-label blue mb-2">📋 Basic Information</div>
+      <div class="row g-2 mb-4">
+        <div class="col-6 col-md-1">
+          <label class="form-label small">NO.</label>
+          <input class="form-control form-control-sm" name="no" value="{{ item['no'] or '' }}" placeholder="No" title="No">
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small">DATE</label>
+          <input class="form-control form-control-sm" name="date" value="{{ item['date'] or '' }}" placeholder="Date" title="Date">
+        </div>
+        <div class="col-12 col-md-2">
+          <label class="form-label small">OFFICE <span class="text-danger">*</span></label>
+          <select class="form-select form-select-sm" name="office" required title="Office">
+            <option value="">Select Office</option>
+            {% for v in distinct["office"] %}
+            <option value="{{ v }}" {{ "selected" if item['office']==v else "" }}>{{ v }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small">STATUS</label>
+          <select class="form-select form-select-sm" name="status" title="Status">
+            {% for s in ["Pending", "on Hold", "for Checking", "On Going Activity", "Completed", "Revision", "Cancelled", "Accounting", "Budget", "Request"] %}
+            <option value="{{ s }}" {{ "selected" if item['status']==s else "" }}>{{ s }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-12 col-md-5">
+          <label class="form-label small">PARTICULARS</label>
+          <input class="form-control form-control-sm" name="particulars" value="{{ item['particulars'] or '' }}" placeholder="Particulars" title="Particulars">
+        </div>
+      </div>
+
+      <!-- Program of Works -->
+      <div class="section-label orange mb-2">🗂 Program of Works</div>
+      <div class="row g-2 mb-4">
+        <div class="col-12 col-md-5">
+          <label class="form-label small">TITLE</label>
+          <input class="form-control form-control-sm" name="pow_title" value="{{ item['pow_title'] or '' }}" placeholder="Pow Title" title="Pow Title">
+        </div>
+        <div class="col-12 col-md-3">
+          <label class="form-label small">DATE OF ACTIVITY</label>
+          <input class="form-control form-control-sm" name="pow_date_of_activity"
+            value="{{ item['pow_date_of_activity'] or '' }}" placeholder="Pow Date Of Activity" title="Pow Date Of Activity">
+        </div>
+        <div class="col-12 col-md-4">
+          <label class="form-label small">REFERENCE CODE</label>
+          <input class="form-control form-control-sm" name="reference_code" value="{{ item['reference_code'] or '' }}" placeholder="Reference Code" title="Reference Code">
+        </div>
+      </div>
+
+      <!-- PPA & Account -->
+      <div class="section-label green mb-2">📁 PPA & Account Details</div>
+      <div class="row g-2 mb-4">
+        <div class="col-12 col-md-3">
+          <label class="form-label small">PPA ALLOTTED BUDGET</label>
+          <input class="form-control form-control-sm" name="ppa_allotted_budget"
+            value="{{ item['ppa_allotted_budget'] or 0 }}" inputmode="decimal" placeholder="Ppa Allotted Budget" title="Ppa Allotted Budget">
+        </div>
+        <div class="col-12 col-md-5">
+          <label class="form-label small">PPA DESCRIPTION</label>
+          <input class="form-control form-control-sm" name="ppa_description"
+            value="{{ item['ppa_description'] or '' }}" placeholder="Ppa Description" title="Ppa Description">
+        </div>
+        <div class="col-12 col-md-3">
+          <label class="form-label small">ACCOUNTS (OBJECT OF EXPENDITURE)</label>
+          <select class="form-select form-select-sm" name="accounts" title="Accounts">
+            <option value="">Select Account</option>
+            {% for exp in expenditures %}
+            <option value="{{ exp.object_name }}" data-code="{{ exp.account_code }}" {{ "selected" if
+              item['accounts']==exp.object_name else "" }}>{{ exp.object_name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-12 col-md-1">
+          <label class="form-label small">ACCOUNT CODE</label>
+          <input class="form-control form-control-sm" name="account_code" value="{{ item['account_code'] or '' }}" placeholder="Account Code" title="Account Code">
+        </div>
+      </div>
+
+      <!-- Obligations -->
+      <div class="section-label brown mb-2">💰 Obligation & Financial Details</div>
+      <div class="row g-2 mb-4">
+        <div class="col-6 col-md-2">
+          <label class="form-label small">PROPOSED BUDGET (EARMARKED)</label>
+          <input class="form-control form-control-sm" name="proposed_budget" value="{{ item['proposed_budget'] or 0 }}"
+            inputmode="decimal" placeholder="Proposed Budget" title="Proposed Budget">
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small">ACTUAL OBLIGATION</label>
+          <input class="form-control form-control-sm" name="actual_obligation"
+            value="{{ item['actual_obligation'] or 0 }}" inputmode="decimal" placeholder="Actual Obligation" title="Actual Obligation">
+        </div>
+        <div class="col-12 col-md-3">
+          <label class="form-label small">PAYEE</label>
+          <input class="form-control form-control-sm" name="payee" value="{{ item['payee'] or '' }}" placeholder="Payee" title="Payee">
+        </div>
+        <div class="col-6 col-md-1">
+          <label class="form-label small">CAF</label>
+          <input class="form-control form-control-sm" name="caf" value="{{ item['caf'] or '' }}" placeholder="Caf" title="Caf">
+        </div>
+        <div class="col-6 col-md-2">
+          <label class="form-label small">OBLIGATION NUMBER</label>
+          <input class="form-control form-control-sm" name="obligation_number"
+            value="{{ item['obligation_number'] or '' }}" placeholder="Obligation Number" title="Obligation Number">
+        </div>
+        <div class="col-12 col-md-2">
+          <label class="form-label small">VENUE / FOOD / HONORARIUM / MATERIALS</label>
+          <input class="form-control form-control-sm" name="venue_food_honorarium"
+            value="{{ item['venue_food_honorarium'] or '' }}" placeholder="Venue Food Honorarium" title="Venue Food Honorarium">
+        </div>
+      </div>
+
+      <!-- Summary -->
+      <div class="section-label sky mb-2">📊 Summary & Remarks</div>
+      <div class="row g-2 mb-4">
+        <div class="col-6 col-md-3">
+          <label class="form-label small">ACTUAL REMAINING BUDGET</label>
+          <input class="form-control form-control-sm" name="actual_remaining_budget"
+            value="{{ item['actual_remaining_budget'] or 0 }}" inputmode="decimal" placeholder="Actual Remaining Budget" title="Actual Remaining Budget">
+        </div>
+        <div class="col-12 col-md-9">
+          <label class="form-label small">REMARKS</label>
+          <input class="form-control form-control-sm" name="remarks" value="{{ item['remarks'] or '' }}" placeholder="Remarks" title="Remarks">
+        </div>
+      </div>
+
+      <div class="d-flex justify-content-end gap-2">
+        <a href="{{ url_for('tables') }}" class="btn btn-outline-secondary btn-sm">Cancel</a>
+        <button type="submit" class="btn btn-primary btn-sm">💾 Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='table_formulas.js') }}"></script>
+<script type="application/json" id="aipData">{{ aip_programs | tojson | safe }}</script>
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    var editForm = document.querySelector('form');
+    var aipPrograms = JSON.parse(document.getElementById('aipData').textContent);
+
+    if (editForm) {
+      // AIP Ref Code Auto-fill → PPA Budget, PPA Description, Actual Remaining Budget
+      var refCodeInput = editForm.querySelector('[name="reference_code"]');
+      var ppaBudgetInput = editForm.querySelector('[name="ppa_allotted_budget"]');
+      var ppaDescInput = editForm.querySelector('[name="ppa_description"]');
+      var remainingBudgetInput = editForm.querySelector('[name="actual_remaining_budget"]');
+
+      refCodeInput.addEventListener('input', function () {
+        var code = this.value.trim();
+        var match = aipPrograms.find(function (p) { return p.ref_code === code; });
+        if (match) {
+          ppaBudgetInput.value = match.total_budget;
+          ppaDescInput.value = match.description;
+          remainingBudgetInput.value = match.balance;   // column 11 = balance in LBP4
+        }
+      });
+
+      // Accounts Auto-fill → Account Code from LBP2
+      var accountsSelect = editForm.querySelector('[name="accounts"]');
+      var accountCodeInput = editForm.querySelector('[name="account_code"]');
+
+      accountsSelect.addEventListener('change', function () {
+        var selectedOption = this.options[this.selectedIndex];
+        accountCodeInput.value = selectedOption.getAttribute('data-code') || '';
+      });
+    }
+  });
+</script>
+{% endblock %}
+{% endblock %}

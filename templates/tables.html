@@ -1,0 +1,741 @@
+{% extends "base.html" %}
+{% set title = "Tables • " ~ app_name %}
+
+{% macro money(v) -%}
+{{ "{:,.2f}".format(v or 0) }}
+{%- endmacro %}
+
+{% macro status_badge(s) %}
+{% set cls = "badge-default" %}
+{% if s == "Completed" %}{% set cls = "badge-completed" %}
+{% elif s == "Pending" %}{% set cls = "badge-pending" %}
+{% elif s == "on Hold" %}{% set cls = "badge-hold" %}
+{% elif s == "for Checking" %}{% set cls = "badge-checking" %}
+{% elif s == "On Going Activity" or s == "Ongoing" %}{% set cls = "badge-ongoing" %}
+{% elif s == "Revision" %}{% set cls = "badge-revision" %}
+{% elif s == "Cancelled" %}{% set cls = "badge-cancelled" %}
+{% elif s == "Accounting" %}{% set cls = "badge-accounting" %}
+{% elif s == "Budget" %}{% set cls = "badge-budget" %}
+{% elif s == "Request" %}{% set cls = "badge-request" %}
+{% endif %}
+<span class="badge {{ cls }}">{{ s }}</span>
+{% endmacro %}
+
+{% block content %}
+
+<!-- Page Header -->
+<div class="d-flex align-items-center justify-content-between mb-4 flex-wrap gap-3">
+  <div>
+    <h1 class="h3 fw-bold mb-1"><i class="bi bi-journal-text me-2 text-primary"></i>Budget monitoring records</h1>
+    <div class="text-muted small">GAD Budget Monitoring</div>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <a class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-2" href="{{ url_for('summary') }}">
+      <i class="bi bi-arrow-left"></i> Summary
+    </a>
+    <button class="btn btn-primary d-flex align-items-center gap-2" data-bs-toggle="modal" data-bs-target="#addModal">
+      <i class="bi bi-plus-lg"></i> Add record
+    </button>
+  </div>
+</div>
+
+<!-- Sync Info Note -->
+<div class="alert alert-info alert-dismissible fade show border-0 shadow-sm d-flex align-items-center mb-4 py-2" role="alert">
+  <i class="bi bi-info-circle-fill me-3 fs-5 text-info"></i>
+  <div class="small">
+    <strong>System Note:</strong> This application automatically synchronizes records with the official Google Spreadsheet every <strong>10 seconds</strong> to ensure your data is always up-to-date.
+  </div>
+  <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close" style="padding: 0.75rem 1rem;"></button>
+</div>
+
+<!-- Filters -->
+<div class="panel mb-4 shadow-sm border-0">
+  <div class="panel-body">
+    <form class="row g-3 align-items-end" method="get" action="{{ url_for('tables') }}">
+      <div class="col-12 col-md-3">
+        <label class="metric-label mb-2 d-block">Office</label>
+        <select class="form-select border-0 bg-light rounded-3" name="office" title="Office">
+          <option value="">All Offices</option>
+          {% for v in distinct["office"] %}
+          <option value="{{ v }}" {{ "selected" if filters["office"]==v else "" }}>{{ v }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-12 col-md-2">
+        <label class="metric-label mb-2 d-block">Status</label>
+        <select class="form-select border-0 bg-light rounded-3" name="status" title="Status">
+          <option value="">All Statuses</option>
+          {% for v in distinct["status"] %}
+          <option value="{{ v }}" {{ "selected" if filters["status"]==v else "" }}>{{ v }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-12 col-md-4">
+        <label class="metric-label mb-2 d-block">Search particulars</label>
+        <div class="input-group">
+          <span class="input-group-text border-0 bg-light rounded-start-3"><i class="bi bi-search"></i></span>
+          <input class="form-control border-0 bg-light rounded-end-3" name="q" value="{{ filters['q'] }}"
+            placeholder="Search Particulars, Payee, Description…"  title="Q"/>
+        </div>
+      </div>
+      <div class="col-12 col-md-3 d-flex gap-2">
+        <button type="submit" class="btn btn-primary flex-grow-1">Apply filters</button>
+        <a class="btn btn-outline-secondary" href="{{ url_for('tables') }}">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Table Sheet -->
+<div class="sheet-wrapper">
+  <div class="sheet-toolbar">
+    <span class="sheet-title">GAD Budget Monitoring</span>
+    <span class="count-pill">{{ items|length }} record(s)</span>
+  </div>
+  <div class="sheet-scroll">
+    <table class="sheet-table">
+      <thead>
+        <!-- Row 1: Group headers -->
+        <tr class="th-group">
+          <th rowspan="2" class="sticky-col sc-1">NO.</th>
+          <th rowspan="2" class="sticky-col sc-2">DATE</th>
+          <th rowspan="2" class="sticky-col sc-3">OFFICE</th>
+          <th rowspan="2" class="sticky-col sc-4">STATUS</th>
+          <th rowspan="2" class="sticky-col sc-5">PARTICULARS</th>
+          <th colspan="3" class="grp-pow">PROGRAM OF WORKS</th>
+          <th rowspan="2">REFERENCE CODE</th>
+          <th rowspan="2">PPA ALLOTTED BUDGET</th>
+          <th rowspan="2">PROGRAM / PROJECT / ACTIVITY DESCRIPTION</th>
+          <th colspan="2" class="grp-acct">OBJECT OF EXPENDITURE</th>
+          <th rowspan="2" class="grp-oblig">PROPOSED BUDGET (EARMARKED)</th>
+          <th rowspan="2" class="grp-oblig">ACTUAL OBLIGATION</th>
+          <th rowspan="2">PAYEE</th>
+          <th rowspan="2">CAF</th>
+          <th rowspan="2">OBLIGATION NUMBER</th>
+          <th rowspan="2" class="grp-fin">VENUE / FOOD / HONORARIUM / MATERIALS</th>
+          <th rowspan="2" class="grp-fin">ACTUAL REMAINING BUDGET</th>
+          <th rowspan="2">REMARKS</th>
+          <th rowspan="2">ACTIONS</th>
+        </tr>
+        <!-- Row 2: Sub-headers -->
+        <tr class="th-sub">
+          <th class="grp-pow">TITLE</th>
+          <th class="grp-pow">DATE OF ACTIVITY</th>
+          <th class="grp-pow">PROPOSED BUDGET</th>
+          <th class="grp-acct">ACCOUNTS</th>
+          <th class="grp-acct">ACCOUNT CODE</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% if items %}
+        {% for r in items %}
+        <tr data-id="{{ r['id'] }}">
+          <td class="td-no sticky-col sc-1">{{ loop.index }}</td>
+          <td class="td-center sticky-col sc-2" style="white-space:nowrap;">{{ r["date"] or "—" }}</td>
+          <td class="sticky-col sc-3"><span class="badge badge-default">{{ r["office"] }}</span></td>
+          <td class="td-center sticky-col sc-4">{{ status_badge(r["status"]) }}</td>
+          <td class="sticky-col sc-5"><span class="cell-wrap" title="{{ r['particulars'] }}">{{ r["particulars"] or "—" }}</span></td>
+          <td><span class="cell-wrap" title="{{ r['pow_title'] }}">{{ r["pow_title"] or "—" }}</span></td>
+          <td class="td-center" style="white-space:nowrap;">{{ r["pow_date_of_activity"] or "—" }}</td>
+          <td class="td-num" style="font-size:0.7rem;">₱ {{ money(r["pow_proposed_budget"]) }}</td>
+          <td style="font-size:0.68rem; white-space:nowrap;">{{ r["reference_code"] or "—" }}</td>
+          <td class="td-num">₱ {{ money(r["ppa_allotted_budget"]) }}</td>
+          <td><span class="cell-wrap" title="{{ r['ppa_description'] }}">{{ r["ppa_description"] or "—" }}</span></td>
+          <td><span class="cell-wrap" title="{{ r['accounts'] }}">{{ r["accounts"] or "—" }}</span></td>
+          <td class="td-center" style="font-size:0.68rem; white-space:nowrap;">{{ r["account_code"] or "—" }}</td>
+          <td class="td-num">₱ {{ money(r["proposed_budget"]) }}</td>
+          <td class="td-num" style="color:#833c00; font-weight:600;">₱ {{ money(r["actual_obligation"]) }}</td>
+          <td><span class="cell-wrap" title="{{ r['payee'] }}">{{ r["payee"] or "—" }}</span></td>
+          <td class="td-center">{{ r["caf"] or "—" }}</td>
+          <td class="td-center" style="font-size:0.7rem;">{{ r["obligation_number"] or "—" }}</td>
+          <td class="td-center"><span class="badge badge-default" style="background:#f0f4ff;">{{
+              r["venue_food_honorarium"] or "—" }}</span></td>
+          <td class="td-num" style="color:#1e7e34; font-weight:600;">₱ {{ money(r["actual_remaining_budget"]) }}</td>
+          <td style="font-size:0.7rem; color:#6b7280;"><span class="cell-wrap" title="{{ r['remarks'] }}">{{
+              r["remarks"] or "—" }}</span></td>
+          <td class="td-center" style="white-space:nowrap;">
+            <div class="d-inline-flex gap-1">
+              <button class="btn-act btn-edit btn-edit-ajax" data-id="{{ r['id'] }}">✏ Edit</button>
+              <button class="btn-act btn-del btn-delete-ajax" data-id="{{ r['id'] }}">🗑</button>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+        {% else %}
+        <tr>
+          <td colspan="22">
+            <div class="empty-state">
+              <svg width="48" height="48" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"
+                  d="M9 17v-2a4 4 0 018 0v2M9 7h6M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+              </svg>
+              <div class="fw-semibold">No matching records found.</div>
+              <div style="font-size:.8rem;">Try clearing the filters or adding a new record.</div>
+            </div>
+          </td>
+        </tr>
+        {% endif %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ── Add Record Modal ── -->
+<div class="modal fade" id="addModal" tabindex="-1" aria-labelledby="addModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header modal-header-custom">
+        <h5 class="modal-title" id="addModalLabel">➕ Add New Budget Record</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <form id="addForm" method="post" action="{{ url_for('add_budget') }}">
+          <!-- Basic Info -->
+          <div class="modal-section-label">📋 Basic Information</div>
+          <div class="row g-2 mb-3">
+            <div class="col-6 col-md-1">
+              <label class="form-label small">NO.</label>
+              <input class="form-control form-control-sm" id="addNo" name="no" placeholder="Auto" readonly title="No">
+            </div>
+            <div class="col-6 col-md-2">
+              <label class="form-label small">DATE</label>
+              <input class="form-control form-control-sm" name="date" placeholder="e.g. 1/7/2026" title="Date">
+            </div>
+            <div class="col-12 col-md-2">
+              <label class="form-label small">OFFICE <span class="text-danger">*</span></label>
+              <select class="form-select form-select-sm" name="office" required title="Office">
+                <option value="">Select Office</option>
+                {% for v in distinct["office"] %}
+                <option value="{{ v }}">{{ v }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-6 col-md-2">
+              <label class="form-label small">STATUS</label>
+              <select class="form-select form-select-sm" name="status" title="Status">
+                <option>Pending</option>
+                <option>on Hold</option>
+                <option>for Checking</option>
+                <option>On Going Activity</option>
+                <option>Completed</option>
+                <option>Revision</option>
+                <option>Cancelled</option>
+                <option>Accounting</option>
+                <option>Budget</option>
+                <option>Request</option>
+              </select>
+            </div>
+            <div class="col-12 col-md-5">
+              <label class="form-label small">PARTICULARS</label>
+              <input class="form-control form-control-sm" name="particulars" placeholder="" title="Particulars">
+            </div>
+          </div>
+
+          <!-- Program of Works -->
+          <div class="modal-section-label" style="color:#c55a11;">🗂 Program of Works</div>
+          <div class="row g-2 mb-3">
+            <div class="col-12 col-md-5">
+              <label class="form-label small">TITLE</label>
+              <input class="form-control form-control-sm" name="pow_title" placeholder="" title="Pow Title">
+            </div>
+            <div class="col-12 col-md-3">
+              <label class="form-label small">DATE OF ACTIVITY</label>
+              <input class="form-control form-control-sm" name="pow_date_of_activity" placeholder="" title="Pow Date Of Activity">
+            </div>
+            <div class="col-12 col-md-2">
+              <label class="form-label small">PROPOSED BUDGET</label>
+              <input class="form-control form-control-sm" name="pow_proposed_budget" placeholder="0.00" inputmode="decimal" title="Pow Proposed Budget">
+            </div>
+            <div class="col-12 col-md-2">
+              <label class="form-label small">REFERENCE CODE</label>
+              <input class="form-control form-control-sm" name="reference_code" placeholder="" title="Reference Code">
+            </div>
+          </div>
+
+          <!-- PPA -->
+          <div class="modal-section-label" style="color:#375623;">📁 PPA & Account Details</div>
+          <div class="row g-2 mb-3">
+            <div class="col-12 col-md-3">
+              <label class="form-label small">PPA ALLOTTED BUDGET</label>
+              <input class="form-control form-control-sm" name="ppa_allotted_budget" placeholder="" inputmode="decimal" title="Ppa Allotted Budget">
+            </div>
+            <div class="col-12 col-md-5">
+              <label class="form-label small">PPA DESCRIPTION</label>
+              <input class="form-control form-control-sm" name="ppa_description" placeholder="" title="Ppa Description">
+            </div>
+            <div class="col-12 col-md-3">
+              <label class="form-label small">ACCOUNTS (OBJECT OF EXPENDITURE)</label>
+              <select class="form-select form-select-sm" name="accounts" title="Accounts">
+                <option value="">Select Account</option>
+                {% for exp in expenditures %}
+                <option value="{{ exp.object_name }}" data-code="{{ exp.account_code }}">{{ exp.object_name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-12 col-md-1">
+              <label class="form-label small">ACCOUNT CODE</label>
+              <input class="form-control form-control-sm" name="account_code" placeholder="5-01-01-010" title="Account Code">
+            </div>
+          </div>
+
+          <!-- Obligations & Financials -->
+          <div class="modal-section-label" style="color:#833c00;">💰 Obligation & Financial Details</div>
+          <div class="row g-2 mb-3">
+            <div class="col-6 col-md-2">
+              <label class="form-label small">PROPOSED BUDGET (EARMARKED)</label>
+              <input class="form-control form-control-sm" name="proposed_budget" placeholder="0.00" inputmode="decimal" title="Proposed Budget">
+            </div>
+            <div class="col-6 col-md-2">
+              <label class="form-label small">ACTUAL OBLIGATION</label>
+              <input class="form-control form-control-sm" name="actual_obligation" placeholder="" inputmode="decimal" title="Actual Obligation">
+            </div>
+            <div class="col-12 col-md-3">
+              <label class="form-label small">PAYEE</label>
+              <input class="form-control form-control-sm" name="payee" placeholder="" title="Payee">
+            </div>
+            <div class="col-6 col-md-1">
+              <label class="form-label small">CAF</label>
+              <input class="form-control form-control-sm" name="caf" placeholder="" title="Caf">
+            </div>
+            <div class="col-6 col-md-2">
+              <label class="form-label small">OBLIGATION NUMBER</label>
+              <input class="form-control form-control-sm" name="obligation_number" placeholder="" title="Obligation Number">
+            </div>
+            <div class="col-12 col-md-2">
+              <label class="form-label small">VENUE / FOOD / HONORARIUM / MATERIALS</label>
+              <input class="form-control form-control-sm" name="venue_food_honorarium" placeholder="" title="Venue Food Honorarium">
+            </div>
+          </div>
+
+          <!-- Remaining & Remarks -->
+          <div class="modal-section-label" style="color:#4472c4;">📊 Summary & Remarks</div>
+          <div class="row g-2">
+            <div class="col-6 col-md-3">
+              <label class="form-label small">ACTUAL REMAINING BUDGET</label>
+              <input class="form-control form-control-sm" name="actual_remaining_budget" placeholder=""
+                inputmode="decimal" title="Actual Remaining Budget">
+            </div>
+            <div class="col-12 col-md-9">
+              <label class="form-label small">REMARKS</label>
+              <input class="form-control form-control-sm" name="remarks" placeholder="" title="Remarks">
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" form="addForm" class="btn btn-primary btn-sm">Save Record</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Edit Record Modal ── -->
+<div class="modal fade" id="editModal" tabindex="-1" aria-labelledby="editModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header modal-header-custom"
+        style="background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);">
+        <h5 class="modal-title" id="editModalLabel">✏ Edit Budget Record</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <form id="editForm" method="post" action="">
+          <input type="hidden" name="id" id="editId" title="Id">
+          <!-- Basic Info -->
+          <div class="modal-section-label">📋 Basic Information</div>
+          <div class="row g-2 mb-3">
+            <div class="col-6 col-md-1">
+              <label class="form-label small">NO.</label>
+              <input class="form-control form-control-sm" name="no" readonly placeholder="No" title="No">
+            </div>
+            <div class="col-6 col-md-2">
+              <label class="form-label small">DATE</label>
+              <input class="form-control form-control-sm" name="date" placeholder="Date" title="Date">
+            </div>
+            <div class="col-12 col-md-2">
+              <label class="form-label small">OFFICE <span class="text-danger">*</span></label>
+              <select class="form-select form-select-sm" name="office" required title="Office">
+                {% for v in distinct["office"] %}
+                <option value="{{ v }}">{{ v }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-6 col-md-2">
+              <label class="form-label small">STATUS</label>
+              <select class="form-select form-select-sm" name="status" title="Status">
+                <option>Pending</option>
+                <option>on Hold</option>
+                <option>for Checking</option>
+                <option>On Going Activity</option>
+                <option>Completed</option>
+                <option>Revision</option>
+                <option>Cancelled</option>
+                <option>Accounting</option>
+                <option>Budget</option>
+                <option>Request</option>
+              </select>
+            </div>
+            <div class="col-12 col-md-5">
+              <label class="form-label small">PARTICULARS</label>
+              <input class="form-control form-control-sm" name="particulars" placeholder="Particulars" title="Particulars">
+            </div>
+          </div>
+
+          <div class="modal-section-label" style="color:#c55a11;">🗂 Program of Works</div>
+          <div class="row g-2 mb-3">
+            <div class="col-12 col-md-5">
+              <label class="form-label small">TITLE</label>
+              <input class="form-control form-control-sm" name="pow_title" placeholder="Pow Title" title="Pow Title">
+            </div>
+            <div class="col-12 col-md-3">
+              <label class="form-label small">DATE OF ACTIVITY</label>
+              <input class="form-control form-control-sm" name="pow_date_of_activity" placeholder="Pow Date Of Activity" title="Pow Date Of Activity">
+            </div>
+            <div class="col-12 col-md-2">
+              <label class="form-label small">PROPOSED BUDGET</label>
+              <input class="form-control form-control-sm" name="pow_proposed_budget" inputmode="decimal" placeholder="Pow Proposed Budget" title="Pow Proposed Budget">
+            </div>
+            <div class="col-12 col-md-2">
+              <label class="form-label small">REFERENCE CODE</label>
+              <input class="form-control form-control-sm" name="reference_code" placeholder="Reference Code" title="Reference Code">
+            </div>
+          </div>
+
+          <div class="modal-section-label" style="color:#375623;">📁 PPA & Account Details</div>
+          <div class="row g-2 mb-3">
+            <div class="col-12 col-md-3">
+              <label class="form-label small">PPA ALLOTTED BUDGET</label>
+              <input class="form-control form-control-sm" name="ppa_allotted_budget" inputmode="decimal" placeholder="Ppa Allotted Budget" title="Ppa Allotted Budget">
+            </div>
+            <div class="col-12 col-md-5">
+              <label class="form-label small">PPA DESCRIPTION</label>
+              <input class="form-control form-control-sm" name="ppa_description" placeholder="Ppa Description" title="Ppa Description">
+            </div>
+            <div class="col-12 col-md-3">
+              <label class="form-label small">ACCOUNTS (OBJECT OF EXPENDITURE)</label>
+              <select class="form-select form-select-sm" name="accounts" title="Accounts">
+                <option value="">Select Account</option>
+                {% for exp in expenditures %}
+                <option value="{{ exp.object_name }}" data-code="{{ exp.account_code }}">{{ exp.object_name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-12 col-md-1">
+              <label class="form-label small">ACCOUNT CODE</label>
+              <input class="form-control form-control-sm" name="account_code" placeholder="Account Code" title="Account Code">
+            </div>
+          </div>
+
+          <div class="modal-section-label" style="color:#833c00;">💰 Obligation & Financial Details</div>
+          <div class="row g-2 mb-3">
+            <div class="col-6 col-md-2">
+              <label class="form-label small">PROPOSED BUDGET (EARMARKED)</label>
+              <input class="form-control form-control-sm" name="proposed_budget" inputmode="decimal" placeholder="Proposed Budget" title="Proposed Budget">
+            </div>
+            <div class="col-6 col-md-2">
+              <label class="form-label small">ACTUAL OBLIGATION</label>
+              <input class="form-control form-control-sm" name="actual_obligation" inputmode="decimal" placeholder="Actual Obligation" title="Actual Obligation">
+            </div>
+            <div class="col-12 col-md-3">
+              <label class="form-label small">PAYEE</label>
+              <input class="form-control form-control-sm" name="payee" placeholder="Payee" title="Payee">
+            </div>
+            <div class="col-6 col-md-1">
+              <label class="form-label small">CAF</label>
+              <input class="form-control form-control-sm" name="caf" placeholder="Caf" title="Caf">
+            </div>
+            <div class="col-6 col-md-2">
+              <label class="form-label small">OBLIGATION NUMBER</label>
+              <input class="form-control form-control-sm" name="obligation_number" placeholder="Obligation Number" title="Obligation Number">
+            </div>
+            <div class="col-12 col-md-2">
+              <label class="form-label small">VENUE / FOOD / HONORARIUM / MATERIALS</label>
+              <input class="form-control form-control-sm" name="venue_food_honorarium" placeholder="Venue Food Honorarium" title="Venue Food Honorarium">
+            </div>
+          </div>
+
+          <div class="modal-section-label" style="color:#4472c4;">📊 Summary & Remarks</div>
+          <div class="row g-2">
+            <div class="col-6 col-md-3">
+              <label class="form-label small">ACTUAL REMAINING BUDGET</label>
+              <input class="form-control form-control-sm" name="actual_remaining_budget" inputmode="decimal" placeholder="Actual Remaining Budget" title="Actual Remaining Budget">
+            </div>
+            <div class="col-12 col-md-9">
+              <label class="form-label small">REMARKS</label>
+              <input class="form-control form-control-sm" name="remarks" placeholder="Remarks" title="Remarks">
+            </div>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" form="editForm" class="btn btn-primary btn-sm">Update Record</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Delete Record Confirmation Modal ── -->
+<div class="modal fade" id="deleteConfirmModal" tabindex="-1" aria-labelledby="deleteConfirmModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg">
+      <div class="modal-header bg-danger text-white border-0">
+        <h5 class="modal-title" id="deleteConfirmModalLabel fw-bold">⚠️ Confirm Deletion</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-4 text-center">
+        <div class="mb-3 text-danger">
+          <i class="bi bi-exclamation-triangle-fill" style="font-size: 3rem;"></i>
+        </div>
+        <h4 class="fw-bold text-dark">Are you absolutely sure?</h4>
+        <p class="text-muted mb-0">This action cannot be undone. This will permanently delete the budget record from the database.</p>
+      </div>
+      <div class="modal-footer bg-light border-0 justify-content-center pb-4">
+        <button type="button" class="btn btn-outline-secondary px-4" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" id="confirmDeleteBtn" class="btn btn-danger px-4 shadow-sm">
+          <i class="bi bi-trash-fill me-2"></i>Delete Permanently
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% block scripts %}
+<script src="{{ url_for('static', filename='table_formulas.js') }}"></script>
+<script type="application/json" id="aipData">{{ aip_programs | tojson | safe }}</script>
+<script type="application/json" id="nextNoData">{{ next_no | tojson | safe }}</script>
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    var aipPrograms = JSON.parse(document.getElementById('aipData').textContent);
+    var nextNo = JSON.parse(document.getElementById('nextNoData').textContent);
+
+    function formatMoney(num) {
+      return (num || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function getBadgeClass(status) {
+      if (status === "Completed") return "badge-completed";
+      if (status === "Pending") return "badge-pending";
+      if (status === "on Hold") return "badge-hold";
+      if (status === "for Checking") return "badge-checking";
+      if (status === "On Going Activity" || status === "Ongoing") return "badge-ongoing";
+      if (status === "Revision") return "badge-revision";
+      if (status === "Cancelled") return "badge-cancelled";
+      if (status === "Accounting") return "badge-accounting";
+      if (status === "Budget") return "badge-budget";
+      if (status === "Request") return "badge-request";
+      return "badge-default";
+    }
+
+    function getSubmitBtn(form) {
+      if (!form) return null;
+      return document.querySelector('button[form="' + form.id + '"]') || 
+             form.closest('.modal-content')?.querySelector('button[type="submit"]');
+    }
+
+    function updateRowUI(rowEl, item) {
+      if (!rowEl) return;
+      rowEl.querySelector('.td-no').textContent = item.no || '—';
+      rowEl.querySelectorAll('td')[1].textContent = item.date || '—';
+      rowEl.querySelector('.badge-default').textContent = item.office;
+      var statusBadge = rowEl.querySelector('.td-center .badge');
+      if (statusBadge) {
+        statusBadge.className = 'badge ' + getBadgeClass(item.status);
+        statusBadge.textContent = item.status;
+      }
+      var cells = rowEl.querySelectorAll('td');
+      if (cells[4]) { cells[4].querySelector('span').textContent = item.particulars || '—'; cells[4].querySelector('span').title = item.particulars || '—'; }
+      if (cells[5]) { cells[5].querySelector('span').textContent = item.pow_title || '—'; cells[5].querySelector('span').title = item.pow_title || '—'; }
+      if (cells[6]) { cells[6].textContent = item.pow_date_of_activity || '—'; }
+      if (cells[7]) { cells[7].textContent = '₱ ' + formatMoney(item.pow_proposed_budget); }
+      if (cells[8]) { cells[8].textContent = item.reference_code || '—'; }
+      if (cells[9]) { cells[9].textContent = '₱ ' + formatMoney(item.ppa_allotted_budget); }
+      if (cells[10]) { cells[10].querySelector('span').textContent = item.ppa_description || '—'; cells[10].querySelector('span').title = item.ppa_description || '—'; }
+      if (cells[11]) { cells[11].querySelector('span').textContent = item.accounts || '—'; cells[11].querySelector('span').title = item.accounts || '—'; }
+      if (cells[12]) { cells[12].textContent = item.account_code || '—'; }
+      if (cells[13]) { cells[13].textContent = '₱ ' + formatMoney(item.proposed_budget); }
+      if (cells[14]) { cells[14].textContent = '₱ ' + formatMoney(item.actual_obligation); }
+      if (cells[15]) { cells[15].querySelector('span').textContent = item.payee || '—'; cells[15].querySelector('span').title = item.payee || '—'; }
+      if (cells[16]) { cells[16].textContent = item.caf || '—'; }
+      if (cells[17]) { cells[17].textContent = item.obligation_number || '—'; }
+      if (cells[18]) { cells[18].querySelector('span').textContent = item.venue_food_honorarium || '—'; }
+      if (cells[19]) { cells[19].textContent = '₱ ' + formatMoney(item.actual_remaining_budget); }
+      if (cells[20]) { cells[20].querySelector('span').textContent = item.remarks || '—'; }
+    }
+
+    var editModalEl = document.getElementById('editModal');
+    var editModal = editModalEl ? new bootstrap.Modal(editModalEl) : null;
+    var editForm = document.getElementById('editForm');
+    var addModal = document.getElementById('addModal');
+    var addForm = document.getElementById('addForm');
+
+    var deleteModalEl = document.getElementById('deleteConfirmModal');
+    var deleteModal = deleteModalEl ? new bootstrap.Modal(deleteModalEl) : null;
+    var confirmDeleteBtn = document.getElementById('confirmDeleteBtn');
+    var deleteTargetId = null;
+
+    document.addEventListener('click', function (e) {
+      // DELETE ACTION
+      var delBtn = e.target.closest('.btn-delete-ajax');
+      if (delBtn) {
+        deleteTargetId = delBtn.dataset.id;
+        deleteModal.show();
+        return;
+      }
+
+      // EDIT ACTION
+      var editBtn = e.target.closest('.btn-edit-ajax');
+      if (editBtn) {
+        var id = editBtn.dataset.id;
+        fetch('/tables/' + id + '/json').then(r => {
+          if (r.redirected) { window.location.href = r.url; throw new Error('Session expired'); }
+          return r.json();
+        }).then(item => {
+          if (item.ok === false) { alert(item.error); return; }
+          editForm.action = '/tables/' + id + '/edit';
+          document.getElementById('editId').value = id;
+          for (var key in item) {
+            var input = editForm.querySelector('[name="' + key + '"]');
+            if (input) input.value = item[key];
+          }
+          editModal.show();
+        }).catch(err => alert("Fetch failed: " + err.message));
+        return;
+      }
+    });
+
+    if (confirmDeleteBtn) {
+      confirmDeleteBtn.addEventListener('click', function () {
+        if (!deleteTargetId) return;
+        var btn = this;
+        var originalText = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Deleting...';
+
+        fetch('/tables/' + deleteTargetId + '/delete', {
+          method: 'POST', headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        }).then(r => {
+          if (r.redirected) { window.location.href = r.url; throw new Error('Session expired'); }
+          return r.json();
+        }).then(res => {
+          if (res.ok) {
+            var row = document.querySelector('tr[data-id="' + deleteTargetId + '"]');
+            if (row) row.remove();
+            deleteModal.hide();
+            // Optional: update a counter or something
+          } else {
+            alert("Delete failed: " + (res.error || "Unknown error"));
+          }
+        }).catch(err => {
+          alert("Network error: " + err.message);
+        }).finally(() => {
+          btn.disabled = false;
+          btn.innerHTML = originalText;
+          deleteTargetId = null;
+        });
+      });
+    }
+
+    if (addForm) {
+      addForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var btn = getSubmitBtn(this);
+        var originalText = btn ? btn.innerHTML : '';
+        if (btn) {
+          btn.disabled = true;
+          btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Saving...';
+        }
+
+        var fd = new FormData(this);
+        fetch('{{ url_for("add_budget") }}', {
+          method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        }).then(r => {
+          if (r.redirected) { window.location.href = r.url; throw new Error('Session expired'); }
+          return r.json();
+        }).then(res => {
+          if (res.ok) { window.location.reload(); }
+          else { 
+            alert("Add failed: " + res.error);
+            if (btn) {
+              btn.disabled = false;
+              btn.innerHTML = originalText;
+            }
+          }
+        }).catch(err => {
+          alert("Add failed: " + err.message);
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+          }
+        });
+      });
+      addModal.addEventListener('show.bs.modal', function () {
+        addForm.reset();
+        var nf = addForm.querySelector('[name="no"]'); if (nf) nf.value = nextNo;
+      });
+    }
+
+    if (editForm) {
+      editForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var btn = getSubmitBtn(this);
+        var originalText = btn ? btn.innerHTML : '';
+        if (btn) {
+          btn.disabled = true;
+          btn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Updating...';
+        }
+
+        var fd = new FormData(this);
+        fetch(this.action, {
+          method: 'POST', body: fd, headers: { 'X-Requested-With': 'XMLHttpRequest' }
+        }).then(r => {
+          if (r.redirected) { window.location.href = r.url; throw new Error('Session expired'); }
+          return r.json();
+        }).then(res => {
+          if (res.ok) {
+            var row = document.querySelector('tr[data-id="' + res.item.id + '"]');
+            if (row) updateRowUI(row, res.item);
+            editModal.hide();
+            if (btn) {
+              btn.disabled = false;
+              btn.innerHTML = originalText;
+            }
+          } else { 
+            alert("Update failed: " + res.error);
+            if (btn) {
+              btn.disabled = false;
+              btn.innerHTML = originalText;
+            }
+          }
+        }).catch(err => {
+          alert("Update failed: " + err.message);
+          if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+          }
+        });
+      });
+    }
+
+    // Auto-fill logic for both forms
+    [addForm, editForm].forEach(f => {
+      if (!f) return;
+      var ref = f.querySelector('[name="reference_code"]');
+      var ppaB = f.querySelector('[name="ppa_allotted_budget"]');
+      var ppaD = f.querySelector('[name="ppa_description"]');
+      var remB = f.querySelector('[name="actual_remaining_budget"]');
+      ref.addEventListener('input', function () {
+        var match = aipPrograms.find(p => p.ref_code === this.value.trim());
+        if (match) { ppaB.value = match.total_budget; ppaD.value = match.description; remB.value = match.balance; }
+      });
+      var acctS = f.querySelector('[name="accounts"]');
+      var acctC = f.querySelector('[name="account_code"]');
+      acctS.addEventListener('change', function () {
+        var opt = this.options[this.selectedIndex];
+        acctC.value = opt.getAttribute('data-code') || '';
+      });
+    });
+  });
+</script>
+{% endblock %}
+{% endblock %}
